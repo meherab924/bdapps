@@ -1,0 +1,39 @@
+# --- SPA routing fallback for a Vite/React client-side router ---
+# Without this, reloading a deep link like /feed or /profile causes Apache
+# to look for a literal file at that path and return a 404, since only
+# index.html actually exists on disk — the router only sees the URL and
+# renders the right view once JS has loaded index.html.
+
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+
+	# If this is a request for the site root, don't rewrite.
+	RewriteBase /
+
+	# If the request matches an existing file or directory (e.g. actual
+	# assets like /assets/index-xxxx.js, /favicon.ico), serve it as-is.
+	RewriteCond %{REQUEST_FILENAME} -f [OR]
+	RewriteCond %{REQUEST_FILENAME} -d
+	RewriteRule ^ - [L]
+
+	# Otherwise, this is a client-side route (e.g. /feed, /profile) —
+	# rewrite it to index.html so the React router can take over.
+	RewriteRule ^ index.html [L]
+</IfModule>
+
+# --- Optional but recommended ---
+
+# Prevent index.html itself from being aggressively cached, so users
+# always get the latest build (which references freshly-hashed asset
+# filenames); hashed static assets can be cached long-term.
+<IfModule mod_headers.c>
+	<FilesMatch "index\.html$">
+		Header set Cache-Control "no-cache, no-store, must-revalidate"
+	</FilesMatch>
+</IfModule>
+
+# Correct MIME type for ES module JS files served by Vite, in case the
+# server doesn't already set this (some older Apache configs don't).
+<IfModule mod_mime.c>
+	AddType application/javascript .js .mjs
+</IfModule>
